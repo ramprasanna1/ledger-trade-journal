@@ -278,7 +278,7 @@ body:not(.dark) .bar.neg{background:linear-gradient(180deg, #f43f5e, #a855f7)}
 </head>
 <body class="dark"><div class="shell">
 <header class="top"><div class="brand"><div class="logo"><svg class="logo-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4v5m0 6v5M3 9h4v6H3zm9-6v4m0 7v6m-2-13h4v8h-4zm7 0v5m0 4v4m-2-8h4v6h-4z"/></svg></div>ledger<span style="color:#94a3b8;font-weight:450">/ journal</span></div><div class="topright"><span>YOUR PRIVATE TRADING LOG</span><div class="avatar">R</div><button id="themeToggle" class="theme-toggle" type="button" role="switch" aria-checked="true" aria-label="Dark theme, on"><span class="toggle-track" aria-hidden="true"><span class="toggle-knob"></span></span><span class="theme-label">Dark theme</span></button></div></header>
-<section class="intro"><div><div class="eyebrow">Trading journal</div><h1>Review your edge.</h1><p>Every session is a chance to learn something.</p></div><div class="intro-actions"><div class="today" id="todayLabel"></div></div></section>
+<section class="intro"><div><div class="eyebrow">Trading journal</div><h1>Review your edge.</h1><p>Every session is a chance to learn something.</p></div><div class="intro-actions"><button type="button" class="btn primary" id="downloadExcel">Download Excel</button><div class="today" id="todayLabel"></div></div></section>
 <section class="stats"><div class="stat"><div class="stat-label">Net result</div><div class="stat-value" id="net">$0.00</div><div class="stat-note" id="logged">No sessions logged yet</div></div><div class="stat"><div class="stat-label">Win rate</div><div class="stat-value" id="winrate">—</div><div class="stat-note">Based on winning and losing days</div></div><div class="stat"><div class="stat-label">Avg. risk / reward</div><div class="stat-value" id="avgrr">—</div><div class="stat-note">Across logged sessions</div></div><div class="stat"><div class="stat-label">Best day</div><div class="stat-value positive" id="best">—</div><div class="stat-note" id="bestdate">Your top session</div></div></section>
 <main class="main"><section class="panel calendar"><div class="calhead"><div class="monthline"><h2 id="monthTitle"></h2><div class="arrows"><button class="iconbtn" id="prev" aria-label="Previous month">‹</button><button class="iconbtn" id="next" aria-label="Next month">›</button></div></div><div class="legend"><span><i class="dot win"></i>Green day</span><span><i class="dot loss"></i>Red day</span></div></div><div class="week"><div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div></div><div class="grid" id="calendarGrid"></div><div class="foot">Double-click any date to log a session · Entries are saved in this browser</div></section>
 <aside class="panel side"><div class="sidehead"><h3>Monthly snapshot</h3><span id="snapshotMonth"></span></div><div class="weekbars" id="bars"></div><hr><div class="metric"><span>Trading days</span><strong id="daysCount">0</strong></div><div class="metric"><span>Green / red</span><strong id="greenred">0 / 0</strong></div><div class="metric"><span>Avg. risk %</span><strong id="avgrisk">—</strong></div><div class="metric"><span>Profit factor</span><strong id="pf">—</strong></div><div class="tip"><strong>Quick tip</strong><br>Double-click a calendar day to record the result, R:R, risk percentage, chart screenshots, and a note about your setup.</div></aside></main></div>
@@ -339,7 +339,48 @@ function renderStats(){const list=sessionsForMonth(),byDay={};list.forEach(e=>by
 function loadSessionForm(){const e=daySessions(selected)[selectedSession];document.querySelectorAll('.session-tab').forEach(b=>{b.classList.toggle('active',b.dataset.session===selectedSession);b.classList.toggle('has-entry',!!daySessions(selected)[b.dataset.session])});setText('#formTitle',e?'Edit '+sessionNames[selectedSession]+' session':'Log '+sessionNames[selectedSession]+' session');if($('#pnlInput'))$('#pnlInput').value=e?.pnl??'';if($('#rrInput'))$('#rrInput').value=e?.rr??'';if($('#riskInput'))$('#riskInput').value=e?.risk??'';if($('#notesInput'))$('#notesInput').value=e?.notes??'';currentScreenshots=normalizeShots(e);if($('#shotInput'))$('#shotInput').value='';showShotMsg('');renderShotGallery();document.querySelectorAll('[name=outcome]').forEach(x=>x.checked=x.value===(e?.outcome||''));if($('#deleteBtn'))$('#deleteBtn').style.visibility=e?'visible':'hidden'}
 function openForm(k){selected=k;selectedSession=sessions.find(s=>daySessions(k)[s])||'china';const d=new Date(k+'T00:00:00');setText('#formDate',new Intl.DateTimeFormat('en-US',{weekday:'long',month:'long',day:'numeric',year:'numeric'}).format(d));loadSessionForm();$('#overlay')?.classList.add('open')}
 function closeForm(){closeLightbox();$('#overlay')?.classList.remove('open')}
+
+/* Export daily totals as a native Excel workbook, entirely in the browser. */
+function downloadDailyExcel(){
+ const rows=Object.keys(entries).sort().map(date=>({date,pnl:Object.values(daySessions(date)).reduce((sum,e)=>sum+(Number(e.pnl)||0),0)}));
+ if(!rows.length){alert('No journal entries to export yet.');return}
+ const enc=new TextEncoder();
+ const ns='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+ const rel='http://schemas.openxmlformats.org/package/2006/relationships';
+ const office='http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+ const sheetRows=['<row r="1"><c r="A1" t="inlineStr"><is><t>Date</t></is></c><c r="B1" t="inlineStr"><is><t>P&amp;L</t></is></c></row>'];
+ rows.forEach(({date,pnl},i)=>{
+   const n=i+2;
+   const serial=Math.round((Date.parse(date+'T00:00:00Z')-Date.UTC(1899,11,30))/86400000);
+   sheetRows.push('<row r="'+n+'"><c r="A'+n+'" s="1"><v>'+serial+'</v></c><c r="B'+n+'"><v>'+Number(pnl.toFixed(2))+'</v></c></row>');
+ });
+ const files={
+ '[Content_Types].xml':'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>',
+ '_rels/.rels':'<Relationships xmlns="'+rel+'"><Relationship Id="rId1" Type="'+office+'/officeDocument" Target="xl/workbook.xml"/></Relationships>',
+ 'xl/workbook.xml':'<workbook xmlns="'+ns+'" xmlns:r="'+office+'"><sheets><sheet name="Daily P&L" sheetId="1" r:id="rId1"/></sheets></workbook>'.replace('Daily P&L','Daily P&amp;L'),
+ 'xl/_rels/workbook.xml.rels':'<Relationships xmlns="'+rel+'"><Relationship Id="rId1" Type="'+office+'/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="'+office+'/styles" Target="styles.xml"/></Relationships>',
+ 'xl/styles.xml':'<styleSheet xmlns="'+ns+'"><fonts count="1"><font><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="14" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>',
+ 'xl/worksheets/sheet1.xml':'<worksheet xmlns="'+ns+'"><cols><col min="1" max="1" width="16" customWidth="1"/><col min="2" max="2" width="16" customWidth="1"/></cols><sheetData>'+sheetRows.join('')+'</sheetData></worksheet>'
+ };
+ // ZIP with stored entries (no external library required).
+ const table=Uint32Array.from({length:256},(_,n)=>{let c=n;for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;return c>>>0});
+ const crc=b=>{let c=0xffffffff;for(const v of b)c=table[(c^v)&255]^(c>>>8);return (c^0xffffffff)>>>0};
+ const header=(size,fields)=>{const b=new Uint8Array(size),v=new DataView(b.buffer);for(const [offset,value,width] of fields){if(width===4)v.setUint32(offset,value,true);else v.setUint16(offset,value,true)}return b};
+ const parts=[],central=[];let offset=0,centralSize=0;
+ for(const [name,xml] of Object.entries(files)){
+   const filename=enc.encode(name),data=enc.encode('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'+xml),sum=crc(data);
+   const local=header(30,[[0,0x04034b50,4],[4,20,2],[12,33,2],[14,sum,4],[18,data.length,4],[22,data.length,4],[26,filename.length,2]]);
+   const dir=header(46,[[0,0x02014b50,4],[4,20,2],[6,20,2],[14,33,2],[16,sum,4],[20,data.length,4],[24,data.length,4],[28,filename.length,2],[42,offset,4]]);
+   parts.push(local,filename,data);central.push(dir,filename);offset+=local.length+filename.length+data.length;centralSize+=dir.length+filename.length;
+ }
+ const count=Object.keys(files).length;
+ const end=header(22,[[0,0x06054b50,4],[8,count,2],[10,count,2],[12,centralSize,4],[16,offset,4]]);
+ const url=URL.createObjectURL(new Blob([...parts,...central,end],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+ const link=document.createElement('a');link.href=url;link.download='ledger-daily-pnl.xlsx';document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+
 function initJournal(){
+$('#downloadExcel')?.addEventListener('click',downloadDailyExcel);
 setText('#todayLabel',new Intl.DateTimeFormat('en-US',{weekday:'short',month:'short',day:'numeric',year:'numeric'}).format(new Date()));
 document.querySelectorAll('.session-tab').forEach(b=>b.addEventListener('click',()=>{selectedSession=b.dataset.session;loadSessionForm()}));
 const shotDrop=$('#shotDrop'),shotInput=$('#shotInput');
