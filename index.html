@@ -351,8 +351,8 @@ function downloadDailyExcel(){
  const sheetRows=['<row r="1"><c r="A1" t="inlineStr"><is><t>Date</t></is></c><c r="B1" t="inlineStr"><is><t>P&amp;L</t></is></c></row>'];
  rows.forEach(({date,pnl},i)=>{
    const n=i+2;
-   const serial=Math.round((Date.parse(date+'T00:00:00Z')-Date.UTC(1899,11,30))/86400000);
-   sheetRows.push('<row r="'+n+'"><c r="A'+n+'" s="1"><v>'+serial+'</v></c><c r="B'+n+'"><v>'+Number(pnl.toFixed(2))+'</v></c></row>');
+   const day=Number(date.slice(8,10));
+   sheetRows.push('<row r="'+n+'"><c r="A'+n+'"><v>'+day+'</v></c><c r="B'+n+'"><v>'+Number(pnl.toFixed(2))+'</v></c></row>');
  });
  const files={
  '[Content_Types].xml':'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>',
